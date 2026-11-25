@@ -74,7 +74,7 @@ def process_server_urls(server_urls) -> List[Dict[str, Any]]:
 
         # Determine server type based on URL patterns
         server_type = "streamable_http"  # Default to streamable_http
-        if parsed.path.rstrip("/").lower().endswith("/sse"):
+        if "sse" in [segment.lower() for segment in parsed.path.split("/")]:
             server_type = "sse"
 
         # Create server entry with clean hostname-based name
