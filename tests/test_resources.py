@@ -273,10 +273,10 @@ class TestResourceCapability(unittest.IsolatedAsyncioTestCase):
             mock_template.uri_template = "file:///{path}"
             mock_template.name = "Project Files"
 
-            mock_resources_response = MagicMock()
+            mock_resources_response = MagicMock(next_cursor=None)
             mock_resources_response.resources = [mock_resource]
 
-            mock_templates_response = MagicMock()
+            mock_templates_response = MagicMock(next_cursor=None)
             mock_templates_response.resource_templates = [mock_template]
 
             mock_session.initialize.return_value = mock_init_result
