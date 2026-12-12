@@ -884,3 +884,40 @@ class TestLiveMarkdownRenderer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBlockRendererFences(unittest.TestCase):
+    """Commit points must never fall inside a fenced code block."""
+
+    def setUp(self):
+        self.renderer = TestableBlockMarkdownRenderer(MagicMock())
+
+    def test_no_paragraph_break_inside_tilde_fence(self):
+        text = "Intro paragraph here.\n\n~~~python\nx = 1\n\ny = 2\n~~~\nmore"
+        # The only safe break is after the intro paragraph, not the blank
+        # line between the two statements inside the tilde fence.
+        self.assertEqual(
+            self.renderer._find_safe_commit_point(text),
+            len("Intro paragraph here.\n\n"),
+        )
+
+    def test_shorter_backtick_line_does_not_close_longer_fence(self):
+        text = (
+            "Intro paragraph here.\n\n"
+            "````markdown\nA fence closes with a line like this:\n```\n\nstill inside\n````\nmore"
+        )
+        self.assertEqual(
+            self.renderer._find_safe_commit_point(text),
+            len("Intro paragraph here.\n\n"),
+        )
+
+    def test_fallback_does_not_break_inside_tilde_fence(self):
+        text = "~~~\nline one\nline two\nline three"
+        self.assertIsNone(self.renderer.find_fallback_commit_point(text))
+
+    def test_backtick_fence_still_tracked(self):
+        text = "Intro paragraph here.\n\n```\nx = 1\n\ny = 2\n```\n\ntail paragraph"
+        self.assertEqual(
+            self.renderer._find_safe_commit_point(text),
+            len("Intro paragraph here.\n\n```\nx = 1\n\ny = 2\n```\n\n"),
+        )
