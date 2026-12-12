@@ -364,3 +364,18 @@ def test_deduplicate_servers_passes_through_distinct_servers():
 
     assert [s["name"] for s in result] == ["localhost_8000", "localhost_9000"]
     assert notices == []
+
+
+def test_process_server_urls_keeps_credentials_out_of_the_name():
+    result = process_server_urls([
+        "https://alice:s3cret-token@mcp.example.com:8443/mcp",
+        "http://token@localhost:8000/sse",
+    ])
+
+    assert [server["name"] for server in result] == ["mcp_example_com_8443", "localhost_8000"]
+    for server in result:
+        assert "s3cret" not in server["name"]
+        assert "alice" not in server["name"]
+        assert "token" not in server["name"]
+    # The URL itself is passed through unchanged for the connection.
+    assert result[0]["url"] == "https://alice:s3cret-token@mcp.example.com:8443/mcp"

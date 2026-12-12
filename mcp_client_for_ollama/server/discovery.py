@@ -69,8 +69,11 @@ def process_server_urls(server_urls) -> List[Dict[str, Any]]:
         # Extract a meaningful name from the URL
         parsed = urlparse(url)
 
-        # Use hostname but replace dots and colons with underscores to avoid parsing issues
-        name = parsed.netloc.replace(':', '_').replace('.', '_')
+        # Use host and port but replace dots and colons with underscores to avoid parsing issues.
+        # Build it from the host rather than netloc so credentials in the URL
+        # (https://user:token@host/mcp) never end up in the server name, which is printed.
+        host = parsed.netloc.rpartition('@')[2]
+        name = host.replace(':', '_').replace('.', '_')
 
         # Determine server type based on URL patterns
         server_type = "streamable_http"  # Default to streamable_http
