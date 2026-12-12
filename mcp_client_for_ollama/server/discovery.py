@@ -35,11 +35,16 @@ def process_server_paths(server_paths) -> List[Dict[str, Any]]:
         if not os.path.isfile(path):
             continue
 
+        # Use the filename without its extension as the name. Remaining dots become
+        # underscores (as for URL servers), since tool names are "<server>.<tool>"
+        # and are split on the first dot.
+        name = os.path.splitext(os.path.basename(path))[0].replace('.', '_')
+
         # Create server entry
         all_servers.append({
             "type": "script",
             "path": path,
-            "name": os.path.basename(path).split('.')[0]  # Use filename without extension as name
+            "name": name
         })
 
     return all_servers
