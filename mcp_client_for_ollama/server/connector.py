@@ -14,6 +14,7 @@ from rich.console import Console
 from rich.panel import Panel
 import httpx2
 from mcp import ClientSession, MCPDeprecationWarning, Tool
+from mcp.types import PaginatedRequestParams
 from mcp.client.stdio import stdio_client, StdioServerParameters
 from mcp.client.sse import sse_client
 from mcp.client.streamable_http import streamable_http_client
@@ -386,9 +387,9 @@ class ServerConnector:
         server_tools = []
         if advertises("tools"):
             try:
-                response = await session.list_tools()
+                tools = await self._list_all(session.list_tools, "tools")
                 # Store and merge tools, prepending server name to avoid conflicts
-                for tool in response.tools:
+                for tool in tools:
                     # Create a qualified name for the tool that includes the server
                     qualified_name = f"{server_name}.{tool.name}"
                     # Clone the tool but update the name
@@ -414,8 +415,7 @@ class ServerConnector:
         server_prompts = []
         if advertises("prompts"):
             try:
-                prompts_response = await session.list_prompts()
-                server_prompts = prompts_response.prompts if hasattr(prompts_response, 'prompts') else []
+                server_prompts = await self._list_all(session.list_prompts, "prompts")
                 if server_prompts:
                     self.prompts_by_server[server_name] = server_prompts
             except asyncio.CancelledError:
@@ -430,8 +430,7 @@ class ServerConnector:
         server_templates = []
         if advertises("resources"):
             try:
-                resources_response = await session.list_resources()
-                server_resources = resources_response.resources if hasattr(resources_response, 'resources') else []
+                server_resources = await self._list_all(session.list_resources, "resources")
                 if server_resources:
                     self.resources_by_server[server_name] = server_resources
             except asyncio.CancelledError:
@@ -443,8 +442,7 @@ class ServerConnector:
             # on their own.
             if "resource_templates" not in skipped:
                 try:
-                    templates_response = await session.list_resource_templates()
-                    server_templates = templates_response.resource_templates
+                    server_templates = await self._list_all(session.list_resource_templates, "resource_templates")
                     if server_templates:
                         self.templates_by_server[server_name] = server_templates
                 except asyncio.CancelledError:
@@ -467,6 +465,16 @@ class ServerConnector:
         resource_count_msg = f" and {len(server_resources) + len(server_templates)} resource(s)/template(s)" if (server_resources or server_templates) else ""
         self.console.print(f"[green]Successfully connected to {server_name} with {len(server_tools)} tool(s){prompt_count_msg}{resource_count_msg}[/green]")
         return None
+
+    async def _list_all(self, list_method, field: str) -> list:
+        """Collect a capability's pages before registering its contents."""
+        response = await list_method()
+        items = list(getattr(response, field))
+        # An empty cursor is still a cursor; only None ends the listing.
+        while response.next_cursor is not None:
+            response = await list_method(params=PaginatedRequestParams(cursor=response.next_cursor))
+            items.extend(getattr(response, field))
+        return items
 
     def _leaf_error_messages(self, exc: BaseException) -> list[str]:
         """The messages of the real failures inside an exception.

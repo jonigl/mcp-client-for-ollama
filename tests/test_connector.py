@@ -5,6 +5,7 @@ import os
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from rich.console import Console
+from mcp.types import ListResourcesResult, ListResourceTemplatesResult, Resource
 from mcp_client_for_ollama.server.connector import ServerConnector
 from mcp_client_for_ollama.utils.constants import MCP_PROTOCOL_VERSION
 from contextlib import AsyncExitStack
@@ -311,7 +312,7 @@ class TestCapabilityHandling(unittest.IsolatedAsyncioTestCase):
             mock_init_result.capabilities.prompts = None  # No prompts capability
 
             # Mock list_tools response
-            mock_tools_response = MagicMock()
+            mock_tools_response = MagicMock(next_cursor=None)
             mock_tools_response.tools = []
             mock_session.initialize.return_value = mock_init_result
             mock_session.list_tools.return_value = mock_tools_response
@@ -360,14 +361,14 @@ class TestCapabilityHandling(unittest.IsolatedAsyncioTestCase):
             mock_tool.name = "test_tool"
             mock_tool.description = "A test tool"
             mock_tool.input_schema = {}
-            mock_tools_response = MagicMock()
+            mock_tools_response = MagicMock(next_cursor=None)
             mock_tools_response.tools = [mock_tool]
             mock_session.list_tools.return_value = mock_tools_response
 
             # Mock list_prompts response
             mock_prompt = MagicMock()
             mock_prompt.name = "test_prompt"
-            mock_prompts_response = MagicMock()
+            mock_prompts_response = MagicMock(next_cursor=None)
             mock_prompts_response.prompts = [mock_prompt]
             mock_session.list_prompts.return_value = mock_prompts_response
 
@@ -478,7 +479,7 @@ class TestPostInitCancellation(unittest.IsolatedAsyncioTestCase):
         mock_tool.description = "Spawn an actor"
         mock_tool.input_schema = {}
         mock_tool.output_schema = None
-        mock_tools_response = MagicMock()
+        mock_tools_response = MagicMock(next_cursor=None)
         mock_tools_response.tools = [mock_tool]
         mock_session.list_tools.return_value = mock_tools_response
 
@@ -553,17 +554,19 @@ class TestPostInitCancellation(unittest.IsolatedAsyncioTestCase):
             connector = ServerConnector(stack)
             mock_session = self._mock_session()
 
-            # A malformed resources payload: truthy, but len() raises when the
-            # summary line is built, after tools were already registered.
-            class MalformedResources:
-                def __bool__(self):
-                    return True
+            mock_session.list_resources.return_value = ListResourcesResult(
+                resources=[Resource(name="level", uri="file:///level.umap")]
+            )
+            mock_session.list_resource_templates.return_value = ListResourceTemplatesResult(resource_templates=[])
 
-            mock_resources_response = MagicMock()
-            mock_resources_response.resources = MalformedResources()
-            mock_session.list_resources.return_value = mock_resources_response
+            # Fail after discovery registered the tools and resources, outside
+            # the per-capability error handlers.
+            def fail_summary(message):
+                if "Successfully connected" in message:
+                    raise OSError("console unavailable")
 
-            result = await self._connect(connector, mock_session)
+            with patch.object(connector.console, "print", side_effect=fail_summary):
+                result = await self._connect(connector, mock_session)
 
         assert result is False
         assert connector.sessions == {}
