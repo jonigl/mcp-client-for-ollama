@@ -1,6 +1,6 @@
 """Test server discovery functionality."""
 
-from mcp_client_for_ollama.server.discovery import process_server_urls, parse_server_config_mapping, deduplicate_servers
+from mcp_client_for_ollama.server.discovery import process_server_paths, process_server_urls, parse_server_config_mapping, deduplicate_servers
 
 
 def test_process_server_urls_sse_detection_uses_path_only():
@@ -364,3 +364,18 @@ def test_deduplicate_servers_passes_through_distinct_servers():
 
     assert [s["name"] for s in result] == ["localhost_8000", "localhost_9000"]
     assert notices == []
+
+
+def test_process_server_paths_strips_only_the_extension(tmp_path):
+    paths = []
+    for filename in ("weather.py", "weather.v2.py", "my.tools.server.js"):
+        script = tmp_path / filename
+        script.write_text("")
+        paths.append(str(script))
+
+    result = process_server_paths(paths)
+
+    names = [server["name"] for server in result]
+    assert names == ["weather", "weather_v2", "my_tools_server"]
+    # Names stay free of dots, because qualified tool names are split on the first one.
+    assert all("." not in name for name in names)
