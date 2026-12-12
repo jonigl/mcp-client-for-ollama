@@ -9,6 +9,7 @@ Classes:
 import json
 import logging
 import os
+import re
 import shutil
 from io import StringIO
 from time import monotonic
@@ -95,6 +96,35 @@ def _flush_tool_call_buffers(tool_call_buffers, tool_calls):
             "function": {"name": buf["name"], "arguments": buf["arguments"]},
         })
     tool_call_buffers.clear()
+
+
+_FENCE_RE = re.compile(r"(`{3,}|~{3,})")
+
+
+def _next_fence(open_fence, stripped_line):
+    """Return the fence still open after ``stripped_line``, or None.
+
+    Markdown fences are three or more backticks or tildes, and a fence is only
+    closed by a line made of the same character, at least as many times, and
+    nothing else. So a tilde fence is a code block too, and a three-backtick
+    line inside a four-backtick block does not close it.
+    """
+    match = _FENCE_RE.match(stripped_line)
+    if not match:
+        return open_fence
+    marker = match.group(1)
+    if open_fence is None:
+        if marker[0] == "`" and "`" in stripped_line[len(marker):]:
+            # Not a fence: an info string after backticks may not contain backticks.
+            return None
+        return marker
+    if (
+        marker[0] == open_fence[0]
+        and len(marker) >= len(open_fence)
+        and stripped_line[len(marker):].strip() == ""
+    ):
+        return None
+    return open_fence
 
 
 class BlockMarkdownRenderer:
@@ -198,17 +228,16 @@ class BlockMarkdownRenderer:
             return None
 
         # Track fenced code block state and find safe paragraph breaks
-        in_code_block = False
+        open_fence = None
         last_safe_break = None
         pos = 0
 
         for line in text.split("\n"):
             stripped = line.strip()
-            if stripped.startswith("```"):
-                in_code_block = not in_code_block
+            open_fence = _next_fence(open_fence, stripped)
 
             # Check for paragraph boundary: empty line outside code block
-            if not in_code_block and stripped == "":
+            if open_fence is None and stripped == "":
                 # Include the newline in the break point
                 break_pos = pos + len(line) + 1
                 if break_pos < len(text):  # Don't commit everything
@@ -226,21 +255,20 @@ class BlockMarkdownRenderer:
         final (in-progress) line in the Live zone. Returns the index or None if
         no safe point exists (e.g. inside a code fence or a single long line).
         """
-        in_code_block = False
+        open_fence = None
         last_safe_break = None
         pos = 0
 
         lines = text.split("\n")
         for i, line in enumerate(lines):
             stripped = line.strip()
-            if stripped.startswith("```"):
-                in_code_block = not in_code_block
+            open_fence = _next_fence(open_fence, stripped)
 
             pos += len(line) + 1  # Move past this line and its newline
 
             # Safe to break after this line if we're outside a code block and
             # there is a following line to keep in the Live zone.
-            if not in_code_block and i < len(lines) - 1 and pos < len(text):
+            if open_fence is None and i < len(lines) - 1 and pos < len(text):
                 last_safe_break = pos
 
         return last_safe_break
