@@ -53,7 +53,7 @@ class TestClientLog(unittest.TestCase):
     def test_unwritable_log_directory_is_not_fatal(self):
         handlers_before = list(client_logs.logger.handlers)
         # A directory under a regular file cannot be created on any OS
-        # ("/dev/null/nope" is creatable on Windows, as C:\\dev\\null\\nope).
+        # ("/dev/null/nope" is creatable on Windows, as C:\dev\null\nope).
         not_a_dir = os.path.join(self.tmp, "file")
         open(not_a_dir, "w").close()
         with patch.object(client_logs, "session_log_dir", return_value=os.path.join(not_a_dir, "nope")):
