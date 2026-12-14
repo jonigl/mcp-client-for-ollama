@@ -33,7 +33,8 @@ def _read_json(path: str) -> Dict[str, Any]:
     if not os.path.exists(path):
         return {}
     try:
-        with open(path, "r") as f:
+        # utf-8-sig: a BOM must not read as "empty", since add_server would then overwrite the file
+        with open(path, "r", encoding="utf-8-sig") as f:
             return json.load(f)
     except Exception:
         return {}
