@@ -29,6 +29,20 @@ def test_add_and_load_user_scope(tmp_path):
     assert data == {"mcpServers": {"notion": {"type": "http", "url": "https://mcp.notion.com/mcp"}}}
 
 
+def test_bom_file_is_read_and_keeps_existing_servers_on_add(tmp_path):
+    """A mcp.json saved with a UTF-8 BOM must not read as empty, or `mcp add` would overwrite it."""
+    import json
+    existing = {"mcpServers": {"notion": {"type": "http", "url": "https://mcp.notion.com/mcp"}}}
+    with open(registry.constants.USER_MCP_FILE, "wb") as f:
+        f.write(b"\xef\xbb\xbf" + json.dumps(existing).encode("utf-8"))
+
+    assert registry.load_scope(registry.SCOPE_USER) == existing["mcpServers"]
+
+    registry.add_server(registry.SCOPE_USER, "fs", {"command": "npx", "args": ["-y", "server-filesystem"]})
+
+    assert set(registry.load_scope(registry.SCOPE_USER)) == {"notion", "fs"}
+
+
 def test_add_and_load_project_scope(tmp_path):
     registry.add_server(registry.SCOPE_PROJECT, "gh", {"type": "http", "url": "https://api.githubcopilot.com/mcp/"})
 

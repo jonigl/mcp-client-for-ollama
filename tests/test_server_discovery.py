@@ -1,6 +1,8 @@
 """Test server discovery functionality."""
 
-from mcp_client_for_ollama.server.discovery import process_server_urls, parse_server_config_mapping, deduplicate_servers
+import json
+
+from mcp_client_for_ollama.server.discovery import process_server_urls, parse_server_config_mapping, parse_server_configs, deduplicate_servers
 
 
 def test_process_server_urls_sse_detection_uses_path_only():
@@ -169,6 +171,18 @@ def test_parse_server_config_mapping_normalizes_http_type_aliases():
     assert by_name["b"]["type"] == "streamable_http"
     assert by_name["c"]["type"] == "streamable_http"
     assert by_name["d"]["type"] == "sse"
+
+
+def test_parse_server_configs_reads_utf8_file_with_bom(tmp_path):
+    """A servers file saved with a UTF-8 BOM (Windows PowerShell 5.1, Notepad) still loads."""
+    config = {"mcpServers": {"fs": {"command": "npx", "args": ["-y", "server-filesystem", "مستندات"]}}}
+    path = tmp_path / "servers.json"
+    path.write_bytes(b"\xef\xbb\xbf" + json.dumps(config, ensure_ascii=False).encode("utf-8"))
+
+    result = parse_server_configs(str(path))
+
+    assert [s["name"] for s in result] == ["fs"]
+    assert result[0]["config"]["args"][-1] == "مستندات"
 
 
 def test_parse_server_config_mapping_stdio_and_disabled():

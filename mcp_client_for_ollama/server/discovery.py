@@ -152,7 +152,8 @@ def parse_server_configs(config_path: str) -> List[Dict[str, Any]]:
         return []
 
     try:
-        with open(config_path, 'r') as f:
+        # utf-8-sig: hand-written files often carry a BOM, and the locale codec garbles non-ASCII
+        with open(config_path, 'r', encoding='utf-8-sig') as f:
             config = json.load(f)
         return parse_server_config_mapping(config.get('mcpServers', {}))
 
