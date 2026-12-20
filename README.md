@@ -1180,6 +1180,12 @@ With that file in place you can connect using:
 ollmcp -j ~/.config/ollmcp/mcp-servers/config.json
 ```
 
+If you want to test remote Streamable HTTP right away without provisioning an API token, you can try a zero-auth public server such as [Health Vietnam MCP](https://github.com/healthvietnam/healthvietnam.com) (12 read-only clinical calculator, directory, and multilingual health guide tools; pass a descriptive `User-Agent` header):
+
+```bash
+ollmcp mcp add health-vietnam https://healthvietnam.com/mcp -t http -H "User-Agent: ollmcp-client/1.0"
+```
+
 Here you can find a GitHub issue related to this common pitfall: https://github.com/jonigl/mcp-client-for-ollama/issues/112#issuecomment-3446569030
 
 #### Demo
