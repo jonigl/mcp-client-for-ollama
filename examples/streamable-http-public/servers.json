@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "battle-training": {
+      "type": "streamable-http",
+      "url": "https://api.battle.training/mcp"
+    }
+  }
+}
