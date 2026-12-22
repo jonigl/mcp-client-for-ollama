@@ -41,7 +41,7 @@ from .server import registry
 from .server.cli_commands import mcp_app
 from .models.manager import ModelManager
 from .models.config_manager import ModelConfigManager
-from .tools.manager import ToolManager, build_tool_payload
+from .tools.manager import ToolManager, build_tool_payload, split_tool_name
 from .prompts.manager import PromptManager
 from .prompts.handler import PromptHandler
 from .prompts.commands import run_slash_command
@@ -706,7 +706,7 @@ class MCPClient:
                 tool_args = json.loads(tool["function"]["arguments"]) if tool["function"]["arguments"] else {}
 
                 # Parse server name and actual tool name from the qualified name
-                server_name, actual_tool_name = tool_name.split('.', 1) if '.' in tool_name else (None, tool_name)
+                server_name, actual_tool_name = split_tool_name(tool_name, self.sessions)
 
                 if not server_name or server_name not in self.sessions:
                     self.console.print(f"[red]Error: Unknown server for tool {tool_name}[/red]")
