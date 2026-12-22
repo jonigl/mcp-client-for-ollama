@@ -28,14 +28,28 @@ SCOPE_USER = "user"
 SCOPES = [SCOPE_USER, SCOPE_PROJECT, SCOPE_LOCAL]
 
 
-def _read_json(path: str) -> Dict[str, Any]:
-    """Read a JSON file, returning an empty dict if missing or invalid."""
-    if not os.path.exists(path):
+class InvalidConfigError(Exception):
+    """A server configuration file exists but could not be read."""
+
+    def __init__(self, path: str, reason: Exception):
+        super().__init__(f"Could not read {path}: {reason}")
+
+
+def _read_json(path: str, strict: bool = False) -> Dict[str, Any]:
+    """Read a JSON file, returning an empty dict if missing or invalid.
+
+    With ``strict``, an invalid file raises InvalidConfigError instead. Use it
+    before writing the file back: an empty dict there would replace everything
+    the user has in it.
+    """
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
         return {}
     try:
         with open(path, "r") as f:
             return json.load(f)
-    except Exception:
+    except Exception as e:
+        if strict:
+            raise InvalidConfigError(path, e) from e
         return {}
 
 
@@ -69,9 +83,13 @@ def load_scope(scope: str) -> Dict[str, Any]:
 
 
 def add_server(scope: str, name: str, entry: Dict[str, Any]) -> None:
-    """Add or update a server entry in the given scope's file."""
+    """Add or update a server entry in the given scope's file.
+
+    Raises InvalidConfigError, leaving the file untouched, if it exists but
+    cannot be read.
+    """
     path = scope_path(scope)
-    data = _read_json(path)
+    data = _read_json(path, strict=True)
 
     if scope == SCOPE_LOCAL:
         cwd = os.getcwd()

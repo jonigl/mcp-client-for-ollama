@@ -125,3 +125,28 @@ def test_list_by_scope():
     assert by_scope[registry.SCOPE_USER] == {"u": {"type": "http", "url": "https://u.example.com"}}
     assert by_scope[registry.SCOPE_PROJECT] == {"p": {"type": "http", "url": "https://p.example.com"}}
     assert by_scope[registry.SCOPE_LOCAL] == {}
+
+
+@pytest.mark.parametrize("scope, constant", [
+    (registry.SCOPE_USER, "USER_MCP_FILE"),
+    (registry.SCOPE_LOCAL, "LOCAL_MCP_FILE"),
+])
+def test_add_server_leaves_an_invalid_file_untouched(scope, constant):
+    path = getattr(registry.constants, constant)
+    original = '{"mcpServers": {"gh": {"type": "http", "url": "https://gh.example.com"},}}'
+    with open(path, "w") as f:
+        f.write(original)
+
+    with pytest.raises(registry.InvalidConfigError, match="mcp"):
+        registry.add_server(scope, "new", {"type": "http", "url": "https://new.example.com"})
+
+    with open(path) as f:
+        assert f.read() == original
+
+
+def test_add_server_to_an_empty_file():
+    open(registry.constants.USER_MCP_FILE, "w").close()
+
+    registry.add_server(registry.SCOPE_USER, "new", {"type": "http", "url": "https://new.example.com"})
+
+    assert list(registry.load_scope(registry.SCOPE_USER)) == ["new"]

@@ -8,6 +8,7 @@ from typing import List, Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from . import registry
 
@@ -115,7 +116,14 @@ def add(
         if header:
             entry["headers"] = _parse_headers(header)
 
-    registry.add_server(scope, name, entry)
+    try:
+        registry.add_server(scope, name, entry)
+    except registry.InvalidConfigError as e:
+        console.print(
+            f"[bold red]Error: {escape(str(e))}[/bold red]\n"
+            "The file was left unchanged. Fix it and run the command again."
+        )
+        raise typer.Exit(code=1)
     console.print(f"[green]Added MCP server '{name}' to {scope} scope ({registry.scope_path(scope)})[/green]")
 
 
