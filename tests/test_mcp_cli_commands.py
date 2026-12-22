@@ -102,3 +102,17 @@ def test_remove_nonexistent_server_errors():
     result = runner.invoke(mcp_app, ["remove", "nope"])
     assert result.exit_code != 0
     assert "No server named" in result.output
+
+
+def test_add_reports_an_invalid_config_file_and_keeps_it(tmp_path):
+    # A trailing comma, the usual slip in a hand-edited .mcp.json
+    original = '{\n  "mcpServers": {\n    "gh": {"type": "http", "url": "https://gh.example.com"},\n  }\n}\n'
+    project_file = tmp_path / ".mcp.json"
+    project_file.write_text(original)
+
+    result = runner.invoke(mcp_app, ["add", "--transport", "http", "--scope", "project", "new", "https://new.example.com"])
+
+    assert result.exit_code == 1
+    assert "Could not read" in result.output
+    assert "left unchanged" in result.output
+    assert project_file.read_text() == original
