@@ -5,7 +5,7 @@ This module handles enabling, disabling, and selecting tools from MCP servers.
 
 import json
 import re
-from typing import Dict, List, Optional, Tuple, Callable
+from typing import Dict, Iterable, List, Optional, Tuple, Callable
 from mcp import Tool
 from rich.console import Console
 from rich.columns import Columns
@@ -29,6 +29,24 @@ def wire_name(qualified_name: str) -> str:
     rejected today with or without this, and no MCP server has run into it yet.
     """
     return _INVALID_WIRE_CHARS.sub("_", qualified_name)
+
+
+def split_tool_name(qualified_name: str, server_names: Iterable[str]) -> Tuple[Optional[str], str]:
+    """Split a qualified "<server>.<tool>" name into server and tool name.
+
+    Server names come from user config and may contain dots themselves (e.g.
+    "io.github.acme/weather"), so the split follows the connected servers
+    instead of the first dot. The longest matching server name wins. A name
+    that belongs to none of them falls back to the first dot.
+    """
+    matches = [name for name in server_names if qualified_name.startswith(f"{name}.")]
+    if matches:
+        server_name = max(matches, key=len)
+        return server_name, qualified_name[len(server_name) + 1:]
+    if "." in qualified_name:
+        server_name, tool_name = qualified_name.split(".", 1)
+        return server_name, tool_name
+    return None, qualified_name
 
 
 def build_tool_payload(tools: List[Tool]) -> Tuple[List[Dict], Dict[str, str]]:
@@ -456,8 +474,9 @@ class ToolManager:
 
         # Group tools by server
         servers = {}
+        server_names = self.server_connector.sessions if self.server_connector else ()
         for tool in self.available_tools:
-            server_name, tool_name = tool.name.split('.', 1) if '.' in tool.name else ("default", tool.name)
+            server_name = split_tool_name(tool.name, server_names)[0] or "default"
             if server_name not in servers:
                 servers[server_name] = []
             servers[server_name].append(tool)
