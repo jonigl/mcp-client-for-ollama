@@ -710,6 +710,13 @@ class MCPClient:
 
                 if not server_name or server_name not in self.sessions:
                     self.console.print(f"[red]Error: Unknown server for tool {tool_name}[/red]")
+                    # Every tool call needs an answer: providers reject the next
+                    # request without one, and the model can correct itself.
+                    messages.append({
+                        "role": "tool",
+                        "content": f"Error: Unknown tool {tool_name}. Only call the tools you were given.",
+                        "tool_call_id": tool_call_id
+                    })
                     continue
 
                 # Execute tool call
