@@ -1055,7 +1055,8 @@ class MCPClient:
                     clean_query, refs = extract_resource_refs(value, known_uris)
                     if refs:
                         await self._handle_inline_resources(clean_query, refs)
-                    continue
+                        continue
+                    # No resource in it (e.g. "@alice asks ..."): an ordinary query
 
                 query_to_process = value
 
